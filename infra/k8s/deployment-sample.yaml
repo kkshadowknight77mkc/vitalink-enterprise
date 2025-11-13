@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: donor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: donor
+  template:
+    metadata:
+      labels:
+        app: donor
+    spec:
+      containers:
+        - name: donor
+          image: vitalink/donor:latest
+          ports:
+            - containerPort: 8000

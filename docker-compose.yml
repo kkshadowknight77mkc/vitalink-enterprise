@@ -1,0 +1,111 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: vitalink
+      POSTGRES_PASSWORD: vitalinkpass
+      POSTGRES_DB: vitalink
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  pgvector:
+    image: ankane/pgvector:postgres-15
+    environment:
+      POSTGRES_USER: vitalink
+      POSTGRES_PASSWORD: vitalinkpass
+      POSTGRES_DB: vitalink
+    volumes:
+      - pgvector_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  minio:
+    image: minio/minio
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data
+    ports:
+      - "9000:9000"
+
+  auth:
+    build: ./services/auth
+    environment:
+      DATABASE_URL: postgresql://vitalink:vitalinkpass@postgres:5432/vitalink
+      SECRET_KEY: 'change-me'
+    depends_on:
+      - postgres
+    ports:
+      - "8001:8000"
+
+  donor:
+    build: ./services/donor
+    environment:
+      DATABASE_URL: postgresql://vitalink:vitalinkpass@postgres:5432/vitalink
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      MINIO_BUCKET: donor-docs
+      AUTH_SERVICE_URL: http://auth:8000
+      SERVICE_SECRET: change-me
+    depends_on:
+      - postgres
+      - minio
+      - auth
+    ports:
+      - "8002:8000"
+
+  request:
+    build: ./services/request
+    environment:
+      DATABASE_URL: postgresql://vitalink:vitalinkpass@postgres:5432/vitalink
+    depends_on:
+      - postgres
+    ports:
+      - "8003:8003"
+
+  match:
+    build: ./services/match
+    environment:
+      DATABASE_URL: postgresql://vitalink:vitalinkpass@postgres:5432/vitalink
+    depends_on:
+      - postgres
+    ports:
+      - "8004:8004"
+
+  ai:
+    build: ./services/ai
+    environment:
+      DATABASE_URL: postgresql://vitalink:vitalinkpass@postgres:5432/vitalink
+    depends_on:
+      - postgres
+    ports:
+      - "8005:8005"
+
+  operator-frontend:
+    build: ./services/operator-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+
+volumes:
+  db_data:
+  pgvector_data:
